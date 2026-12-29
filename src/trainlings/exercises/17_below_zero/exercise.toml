@@ -1,0 +1,33 @@
+title = "A distance below zero"
+story = "You distil a teacher into a small student. The KL loss goes below zero and keeps falling. A KL divergence cannot be negative."
+topic = "finetuning"
+metric = "true KL distance to the teacher"
+pass = 0.05
+higher_is_better = false
+why = '''
+kl_div expects log-probabilities as its first argument. With plain probabilities the result is not a distance any more, so a lower loss does not mean a closer student.'''
+hints = [
+  "A negative KL means the inputs are not what the function expects.",
+  "Read the docs of kl_div. One of the two arguments must be in log space.",
+  "The first argument should be log-probabilities.",
+]
+
+[[variant]]
+kind = "fix"
+name = "log_softmax for the student"
+edits = [["student(batch).softmax(-1)", "student(batch).log_softmax(-1)"]]
+
+[[variant]]
+kind = "alt"
+name = "cross-entropy with soft targets"
+edits = [["student(batch).softmax(-1)", "student(batch)"], ["F.kl_div(pred, target, reduction=\"batchmean\")", "F.cross_entropy(pred, target)"]]
+
+[[variant]]
+kind = "decoy"
+name = "swap the arguments"
+edits = [["F.kl_div(pred, target,", "F.kl_div(target, pred,"]]
+
+[[variant]]
+kind = "decoy"
+name = "take the absolute value"
+edits = [["reduction=\"batchmean\")", "reduction=\"batchmean\").abs()"]]

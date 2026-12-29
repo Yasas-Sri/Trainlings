@@ -1,0 +1,32 @@
+title = "Great in the notebook, broken in production"
+story = "The notebook says 99%. Then real customers send small requests, and the accuracy collapses. The weights are the same file."
+topic = "data"
+metric = "accuracy on customer requests"
+pass = 0.93
+why = '''
+In training mode, BatchNorm uses the mean of the current batch. A request with only one kind of machine has a very different mean. In eval mode it uses the averages stored during training.'''
+hints = [
+  "Send the same sample twice, once alone with its customer and once mixed with others. Is the answer the same?",
+  "Two layers in this model behave differently during training and prediction.",
+  "Who tells the model that training is over?",
+]
+
+[[variant]]
+kind = "fix"
+name = "model.eval() in predict"
+edits = [["    return model(x).argmax(1)", "    model.eval()\n    return model(x).argmax(1)"]]
+
+[[variant]]
+kind = "alt"
+name = "return model.eval() from train"
+edits = [["    return model\n", "    return model.eval()\n"]]
+
+[[variant]]
+kind = "decoy"
+name = "3x more steps"
+edits = [["range(400)", "range(1200)"]]
+
+[[variant]]
+kind = "decoy"
+name = "remove dropout only"
+edits = [["nn.Dropout(0.3)", "nn.Identity()"]]

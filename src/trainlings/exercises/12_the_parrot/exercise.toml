@@ -1,0 +1,32 @@
+title = "The parrot"
+story = "The loss reaches zero in a few steps. You ask the model to continue 'A B C' and it says 'C C C C'."
+topic = "transformers"
+metric = "next-token accuracy when only the past is given"
+pass = 0.9
+why = '''
+Each output was compared with its own input token. Copying is the easiest way to win that game, so the model learned to copy. A language model must be compared with the next token.'''
+hints = [
+  "For the input 'A B C D', write down the target for each position.",
+  "What is the easiest way for this model to get a perfect loss?",
+  "The output at position t must be compared with the token at position t + 1.",
+]
+
+[[variant]]
+kind = "fix"
+name = "shift logits and targets"
+edits = [["logits.flatten(0, 1), ids.flatten()", "logits[:, :-1].flatten(0, 1), ids[:, 1:].flatten()"]]
+
+[[variant]]
+kind = "alt"
+name = "shift the input"
+edits = [["logits = model(ids)", "logits = model(ids[:, :-1])"], ["ids.flatten()", "ids[:, 1:].flatten()"]]
+
+[[variant]]
+kind = "decoy"
+name = "shift the wrong way"
+edits = [["logits.flatten(0, 1), ids.flatten()", "logits[:, 1:].flatten(0, 1), ids[:, :-1].flatten()"]]
+
+[[variant]]
+kind = "decoy"
+name = "2x more steps"
+edits = [["range(400)", "range(800)"]]

@@ -1,0 +1,32 @@
+title = "A coin flip"
+story = "A small GRU reads short reviews: mostly good words or mostly bad words? It is an easy task. The loss stays at 0.69 and the model guesses."
+topic = "data"
+metric = "accuracy on new reviews"
+pass = 0.95
+why = '''
+The state at step 64 comes after a long run of padding. The GRU had to carry the review through all of it, and the signal was lost. Use the state at the last real word.'''
+hints = [
+  "Print one row of x. How many of the 64 tokens are real words?",
+  "What did the GRU read in the 55 steps before the state that you use?",
+  "You need the state at the last real word. It is at a different position for every text.",
+]
+
+[[variant]]
+kind = "fix"
+name = "take the state at the last real word"
+edits = [["        last = states[:, -1]  #", "        last = states[torch.arange(len(ids)), (ids != 0).sum(1) - 1]  #"]]
+
+[[variant]]
+kind = "alt"
+name = "mean of the real states"
+edits = [["        last = states[:, -1]  #", "        real = (ids != 0).unsqueeze(-1).float()\n        last = (states * real).sum(1) / real.sum(1)  #"]]
+
+[[variant]]
+kind = "decoy"
+name = "2x more steps"
+edits = [["range(300)", "range(600)"]]
+
+[[variant]]
+kind = "decoy"
+name = "learning rate x 3"
+edits = [["lr=3e-3", "lr=1e-2"]]

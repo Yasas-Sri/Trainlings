@@ -1,0 +1,32 @@
+title = "Stuck just below ln(100)"
+story = "100 classes. The loss starts at 4.6 and barely moves. The data is easy: a linear model gets above 90%."
+topic = "loop"
+metric = "accuracy on new samples"
+pass = 0.9
+why = '''
+cross_entropy already applies softmax. With a second softmax and 100 classes, the loss can never go below 3.62 and the gradients are tiny. In our tests Adam hid this bug, because it rescales small gradients.'''
+hints = [
+  "ln(100) = 4.6 is the loss of a model that guesses. What is the lowest loss this model could ever reach?",
+  "Read the docs of cross_entropy. What does it expect as input?",
+  "The softmax is applied twice.",
+]
+
+[[variant]]
+kind = "fix"
+name = "return logits"
+edits = [["(self.body(x)).softmax(dim=-1)", "(self.body(x))"]]
+
+[[variant]]
+kind = "alt"
+name = "nll_loss on log of probabilities"
+edits = [["F.cross_entropy(model(x[batch]), y[batch])", "F.nll_loss(model(x[batch]).clamp_min(1e-9).log(), y[batch])"]]
+
+[[variant]]
+kind = "decoy"
+name = "learning rate x 5"
+edits = [["lr=0.1", "lr=0.5"]]
+
+[[variant]]
+kind = "decoy"
+name = "2x more steps"
+edits = [["range(250)", "range(500)"]]

@@ -1,0 +1,32 @@
+title = "Too good to be true"
+story = "The training loss goes to zero. But 15% of this text is random, so nobody should be able to do that. When you generate text, it is nonsense."
+topic = "transformers"
+metric = "next-token accuracy when only the past is given"
+pass = 0.8
+why = '''
+diagonal=2 starts hiding one step too late, so every token could see the next one. The model copied the answer from the future. In real use there is no future to copy from.'''
+hints = [
+  "15% of the tokens are random. Can an honest model get a loss of zero?",
+  "Change the last token of an input. Which outputs change?",
+  "Print the mask for T=4 and read it row by row. Row 0 may only see column 0.",
+]
+
+[[variant]]
+kind = "fix"
+name = "diagonal=1"
+edits = [["diagonal=2", "diagonal=1"]]
+
+[[variant]]
+kind = "decoy"
+name = "diagonal=0"
+edits = [["diagonal=2", "diagonal=0"]]
+
+[[variant]]
+kind = "decoy"
+name = "2x more steps"
+edits = [["range(300)", "range(600)"]]
+
+[[variant]]
+kind = "decoy"
+name = "learning rate / 5"
+edits = [["lr=3e-3", "lr=6e-4"]]

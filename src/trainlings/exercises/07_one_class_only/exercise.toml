@@ -1,0 +1,32 @@
+title = "It only believes in one class"
+story = "The training loss is almost zero most of the time, with strange spikes. On new data the model answers with the same class every time."
+topic = "data"
+metric = "accuracy on new points"
+pass = 0.95
+why = '''
+Each class arrived in one long block. The model forgot the old classes while it learned the newest one, so it ended with one answer for everything.'''
+hints = [
+  "Print the labels of three batches in a row.",
+  "What does the model learn from 20 batches that all have the same label?",
+  "The DataLoader has an argument for this.",
+]
+
+[[variant]]
+kind = "fix"
+name = "shuffle=True"
+edits = [["batch_size=50)", "batch_size=50, shuffle=True)"]]
+
+[[variant]]
+kind = "alt"
+name = "shuffle once before the loader"
+edits = [["y.argsort()  #", "torch.randperm(len(y))  #"]]
+
+[[variant]]
+kind = "decoy"
+name = "learning rate / 10"
+edits = [["lr=0.05", "lr=0.005"]]
+
+[[variant]]
+kind = "decoy"
+name = "3x more epochs"
+edits = [["range(5)", "range(15)"]]

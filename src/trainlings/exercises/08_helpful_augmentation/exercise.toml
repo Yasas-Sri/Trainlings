@@ -1,0 +1,27 @@
+title = "The helpful augmentation"
+story = "A model that reads road arrows is stuck near 80%. Before someone added augmentation, it was fine."
+topic = "data"
+metric = "accuracy on new images"
+pass = 0.95
+why = '''
+A flipped left arrow is a right arrow, but the label still said left. An augmentation must never change what the label means.'''
+hints = [
+  "Do not look at one accuracy number. Look at accuracy per class.",
+  "Look at the images after augment(), next to their labels.",
+  "What is a left arrow after a horizontal flip?",
+]
+
+[[variant]]
+kind = "fix"
+name = "drop the flip"
+edits = [["    img[flip] = img[flip].flip(-1)\n", ""]]
+
+[[variant]]
+kind = "decoy"
+name = "3x more steps"
+edits = [["range(250)", "range(750)"]]
+
+[[variant]]
+kind = "decoy"
+name = "flip vertically instead"
+edits = [["img[flip].flip(-1)", "img[flip].flip(-2)"]]

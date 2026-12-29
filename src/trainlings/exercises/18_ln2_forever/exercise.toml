@@ -1,0 +1,33 @@
+title = "Exactly 0.6931, forever"
+story = "The DPO loss is 0.6931 at every step. It never moves. But the model is changing, and it gets more and more extreme."
+topic = "finetuning"
+metric = "error in predicted preferences"
+pass = 0.04
+higher_is_better = false
+why = '''
+`reference = policy` gives one model two names. The gap between them is always zero, so the loss is ln(2). But the gradient is not zero. It pushes every winner up forever, and nothing stops it.'''
+hints = [
+  "0.6931 is ln(2). What must be inside logsigmoid to get exactly that?",
+  "If gap - ref_gap is always zero, what does that say about the two models?",
+  "In Python, reference = policy does not make a copy.",
+]
+
+[[variant]]
+kind = "fix"
+name = "deepcopy the reference"
+edits = [["import torch\n", "import copy\n\nimport torch\n"], ["    reference = policy\n", "    reference = copy.deepcopy(policy)\n"]]
+
+[[variant]]
+kind = "alt"
+name = "new module with the same weights"
+edits = [["    reference = policy\n", "    reference = nn.Embedding(8, 6)\n    reference.load_state_dict(policy.state_dict())\n"]]
+
+[[variant]]
+kind = "decoy"
+name = "learning rate / 10"
+edits = [["lr=0.03", "lr=0.003"]]
+
+[[variant]]
+kind = "decoy"
+name = "smaller beta"
+edits = [["BETA = 0.5", "BETA = 0.1"]]

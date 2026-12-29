@@ -1,0 +1,37 @@
+title = "It learned for one second, then stopped"
+story = "The loss drops for a moment and then goes completely flat. Training longer changes nothing."
+topic = "loop"
+metric = "accuracy on new points"
+pass = 0.95
+why = '''
+The scheduler counted batches, not epochs. One epoch has 20 batches, so the learning rate was cut twice per epoch and was soon almost zero.'''
+hints = [
+  "Log the learning rate next to the loss.",
+  "step_size=10 means 10 calls to sched.step(). How many calls happen in one epoch?",
+  "Read the comment on the scheduler line, then look at where it is called.",
+]
+
+[[variant]]
+kind = "fix"
+name = "step the scheduler once per epoch"
+edits = [["            sched.step()\n", ""], ["            step += 1\n", "            step += 1\n        sched.step()\n"]]
+
+[[variant]]
+kind = "alt"
+name = "count step_size in batches"
+edits = [["step_size=10", "step_size=200"]]
+
+[[variant]]
+kind = "alt"
+name = "remove the scheduler"
+edits = [["            sched.step()\n", ""]]
+
+[[variant]]
+kind = "decoy"
+name = "3x more epochs"
+edits = [["range(30)", "range(90)"]]
+
+[[variant]]
+kind = "decoy"
+name = "learning rate / 5"
+edits = [["lr=5e-3", "lr=1e-3"]]

@@ -1,0 +1,32 @@
+title = "Ten times faster, and wrong"
+story = "Training is perfect. Then you add a KV cache to make generation fast. The first new token is right. After that, the text falls apart."
+topic = "transformers"
+metric = "correct tokens in generated text"
+pass = 0.95
+why = '''
+With a cache, the model gets one token at a time, and arange(1) is always 0. Every new token said it was at position 0. Positions must continue from the length of the cache.'''
+hints = [
+  "The model must give the same answer with and without the cache. At which step do they first differ?",
+  "In step 5, the model receives one token. Which position does it think that token has?",
+  "The position must continue from the length of the cache.",
+]
+
+[[variant]]
+kind = "fix"
+name = "offset the positions by the cache length"
+edits = [["        h = self.tok(ids) + self.pos(torch.arange(ids.shape[1]))", "        start = cache[0][0].shape[2] if cache else 0\n        h = self.tok(ids) + self.pos(torch.arange(start, start + ids.shape[1]))"]]
+
+[[variant]]
+kind = "alt"
+name = "give up the cache"
+edits = [["logits, cache = model(token, cache)", "logits, cache = model(ids)"]]
+
+[[variant]]
+kind = "decoy"
+name = "2x more steps"
+edits = [["range(250)", "range(500)"]]
+
+[[variant]]
+kind = "decoy"
+name = "offset is one too small"
+edits = [["        h = self.tok(ids) + self.pos(torch.arange(ids.shape[1]))", "        start = cache[0][0].shape[2] - 1 if cache else 0\n        h = self.tok(ids) + self.pos(torch.arange(start, start + ids.shape[1]))"]]

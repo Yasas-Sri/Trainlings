@@ -1,0 +1,28 @@
+title = "The 99% that was not real"
+story = "Validation says 99%. The hospital tries it on new patients and gets something close to 65%. You do not need a better model. You need an honest number."
+topic = "data"
+metric = "gap between promised and real accuracy"
+pass = 0.15
+higher_is_better = false
+why = '''
+Each patient has 10 nearly identical scans. A random split puts some in training and some in validation, so the model only had to recognise the patient. Split by the thing that will be new in real life.'''
+hints = [
+  "This exercise grades your estimate, not your model.",
+  "Each patient has 10 scans. Where do those 10 scans go when you split?",
+  "Split the patients, not the scans.",
+]
+
+[[variant]]
+kind = "fix"
+name = "split by patient"
+edits = [["    cut = int(0.8 * len(x))\n    order = torch.randperm(len(x))\n    train_idx, val_idx = order[:cut], order[cut:]\n", "    held_out = torch.randperm(300)[:60]\n    is_val = torch.isin(patient_id, held_out)\n    train_idx, val_idx = (~is_val).nonzero().flatten(), is_val.nonzero().flatten()\n"]]
+
+[[variant]]
+kind = "decoy"
+name = "bigger validation set"
+edits = [["0.8 * len(x)", "0.6 * len(x)"]]
+
+[[variant]]
+kind = "decoy"
+name = "smaller model"
+edits = [["nn.Linear(24, 128)", "nn.Linear(24, 32)"], ["nn.Linear(128, 2)", "nn.Linear(32, 2)"]]

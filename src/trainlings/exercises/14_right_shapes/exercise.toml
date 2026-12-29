@@ -1,0 +1,32 @@
+title = "The shapes are right"
+story = "No errors. Every shape is what the paper says. The mask is correct. Generation still fails."
+topic = "transformers"
+metric = "next-token accuracy when only the past is given"
+pass = 0.9
+why = '''
+view() does not move data, it only cuts memory into new shapes. Queries, keys, values and tokens were mixed together. Split the last dimension first, then move dimensions with permute().'''
+hints = [
+  "A tensor can have the right shape and the wrong content.",
+  "Use a small tensor filled with torch.arange and follow one token through the reshape.",
+  "view() never moves data. Which dimension changes fastest in memory?",
+]
+
+[[variant]]
+kind = "fix"
+name = "view then permute"
+edits = [["view(3, B, self.heads, T, D // self.heads)", "view(B, T, 3, self.heads, D // self.heads).permute(2, 0, 3, 1, 4)"]]
+
+[[variant]]
+kind = "alt"
+name = "chunk then transpose"
+edits = [["q, k, v = self.qkv(h).view(3, B, self.heads, T, D // self.heads)", "q, k, v = (t.view(B, T, self.heads, -1).transpose(1, 2) for t in self.qkv(h).chunk(3, -1))"]]
+
+[[variant]]
+kind = "decoy"
+name = "2x more steps"
+edits = [["range(400)", "range(800)"]]
+
+[[variant]]
+kind = "decoy"
+name = "one head"
+edits = [["Attention(dim, 4)", "Attention(dim, 1)"]]

@@ -1,0 +1,32 @@
+title = "Every house costs the same"
+story = "The loss falls, then stops. The model gives almost the same price for every house."
+topic = "loop"
+metric = "R2 on new houses"
+pass = 0.9
+why = '''
+(128, 1) minus (128,) broadcasts to (128, 128). The loss compared every prediction with every price, and the best answer to that is the average price for everyone.'''
+hints = [
+  "Print the shape of every tensor on the loss line, including the result of the subtraction.",
+  "What is the shape of (128, 1) minus (128,)?",
+  "The two tensors must have exactly the same shape before you subtract.",
+]
+
+[[variant]]
+kind = "fix"
+name = "squeeze the prediction"
+edits = [["pred = model(x[batch])", "pred = model(x[batch]).squeeze(1)"]]
+
+[[variant]]
+kind = "alt"
+name = "unsqueeze the target"
+edits = [["(pred - y[batch])", "(pred - y[batch].unsqueeze(1))"]]
+
+[[variant]]
+kind = "decoy"
+name = "wider model"
+edits = [["nn.Linear(6, 64)", "nn.Linear(6, 256)"], ["nn.Linear(64, 64)", "nn.Linear(256, 64)"]]
+
+[[variant]]
+kind = "decoy"
+name = "3x more steps"
+edits = [["range(600)", "range(1800)"]]

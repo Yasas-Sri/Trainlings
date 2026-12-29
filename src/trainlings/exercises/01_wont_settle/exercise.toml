@@ -1,0 +1,32 @@
+title = "The loss that will not settle"
+story = "Same model, same data, same learning rate as your colleague. Theirs reaches 99%. Yours jumps around and never gets there."
+topic = "loop"
+metric = "accuracy on new points"
+pass = 0.95
+why = '''
+backward() adds to .grad, it does not replace it. Without zero_grad(), every step uses the sum of all past gradients, so the steps get bigger and bigger.'''
+hints = [
+  "Print the gradient norm of one layer at every step. What should it do as the loss falls?",
+  "In PyTorch, backward() adds to .grad. It does not replace it.",
+  "Something must clear the gradients once per step.",
+]
+
+[[variant]]
+kind = "fix"
+name = "zero_grad before backward"
+edits = [["        loss.backward()\n", "        opt.zero_grad()\n        loss.backward()\n"]]
+
+[[variant]]
+kind = "alt"
+name = "zero_grad after step"
+edits = [["        opt.step()\n", "        opt.step()\n        opt.zero_grad()\n"]]
+
+[[variant]]
+kind = "decoy"
+name = "learning rate / 10"
+edits = [["lr=0.1", "lr=0.01"]]
+
+[[variant]]
+kind = "decoy"
+name = "3x more steps"
+edits = [["range(600)", "range(1800)"]]

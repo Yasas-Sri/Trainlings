@@ -1,0 +1,27 @@
+title = "The safety belt is not connected"
+story = "A few prices have typing errors, so the team added gradient clipping. The training still explodes."
+topic = "loop"
+metric = "R2 on new houses"
+pass = 0.7
+why = '''
+clip_grad_norm_ can only change gradients that exist. zero_grad() had just cleared them, so there was nothing to clip, and the bad batch went straight into the weights.'''
+hints = [
+  "clip_grad_norm_ returns the norm it found. Print it.",
+  "Write down the order of the four calls in the loop. What is in .grad at each moment?",
+  "You can only clip gradients that already exist, and only before they are used.",
+]
+
+[[variant]]
+kind = "fix"
+name = "clip between backward and step"
+edits = [["        nn.utils.clip_grad_norm_(model.parameters(), 1.0)  # protects us from bad batches\n        loss.backward()\n", "        loss.backward()\n        nn.utils.clip_grad_norm_(model.parameters(), 1.0)  # protects us from bad batches\n"]]
+
+[[variant]]
+kind = "decoy"
+name = "clip after step"
+edits = [["        nn.utils.clip_grad_norm_(model.parameters(), 1.0)  # protects us from bad batches\n", ""], ["        opt.step()\n", "        opt.step()\n        nn.utils.clip_grad_norm_(model.parameters(), 1.0)\n"]]
+
+[[variant]]
+kind = "decoy"
+name = "smaller clip value"
+edits = [["parameters(), 1.0)", "parameters(), 0.1)"]]

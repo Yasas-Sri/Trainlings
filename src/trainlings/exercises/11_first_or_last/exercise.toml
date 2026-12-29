@@ -1,0 +1,27 @@
+title = "The transformer that cannot tell first from last"
+story = "The task: did token 1 appear before token 2? The model has position embeddings. It still does no better than a coin."
+topic = "transformers"
+metric = "accuracy on new sequences"
+pass = 0.95
+why = '''
+`h + self.pos(...)` computes a new tensor and throws it away. Without positions, this transformer sees a bag of tokens. Order does not exist for it.'''
+hints = [
+  "Shuffle the tokens of one input. Does the output change?",
+  "Check whether self.pos.weight.grad is ever filled in.",
+  "Read the forward() method one line at a time. What does each line change?",
+]
+
+[[variant]]
+kind = "fix"
+name = "keep the sum"
+edits = [["        h + self.pos(", "        h = h + self.pos("]]
+
+[[variant]]
+kind = "decoy"
+name = "2.5x more steps"
+edits = [["range(200)", "range(500)"]]
+
+[[variant]]
+kind = "decoy"
+name = "4 layers instead of 2"
+edits = [["for _ in range(2)", "for _ in range(4)"]]

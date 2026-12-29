@@ -1,0 +1,32 @@
+title = "The fine-tune that did nothing"
+story = "The LoRA run finishes with no errors. The loss is a flat line. The tuned model is the base model, bit for bit."
+topic = "finetuning"
+metric = "accuracy on the new task"
+pass = 0.95
+why = '''
+The gradient of A is multiplied by B, and the gradient of B is multiplied by A. If both start at zero, both gradients are zero forever. Make one random and one zero: the start is unchanged and it can learn.'''
+hints = [
+  "Print the gradients of A and B after the first backward().",
+  "The gradient of A contains B. The gradient of B contains A.",
+  "The update must start at zero, but both parts must not be zero.",
+]
+
+[[variant]]
+kind = "fix"
+name = "random A, zero B"
+edits = [["self.A = nn.Parameter(torch.zeros(rank, base.in_features))", "self.A = nn.Parameter(torch.randn(rank, base.in_features) / rank)"]]
+
+[[variant]]
+kind = "alt"
+name = "zero A, random B"
+edits = [["self.B = nn.Parameter(torch.zeros(base.out_features, rank))", "self.B = nn.Parameter(torch.randn(base.out_features, rank) / rank)"]]
+
+[[variant]]
+kind = "decoy"
+name = "learning rate x 10"
+edits = [["lr=5e-3", "lr=5e-2"]]
+
+[[variant]]
+kind = "decoy"
+name = "rank 32"
+edits = [["rank=8", "rank=32"]]
