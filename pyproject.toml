@@ -1,0 +1,74 @@
+[project]
+name = "trainlings"
+version = "0.0.0"
+description = "Your loss is going down. Your model is still broken. Find out why. Small broken training runs to fix in your terminal."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+authors = [{ name = "Yasas" }]
+keywords = ["pytorch", "debugging", "exercises", "machine learning", "interview", "rustlings", "llm"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Education",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+  "torch>=2.4",
+  "numpy>=1.26",
+  "typer>=0.12",
+  "rich>=13",
+]
+
+# M1 creates cli.py and adds:
+# [project.scripts]
+# trainlings = "trainlings.cli:app"
+
+[project.urls]
+Homepage = "https://github.com/Yasas-Sri/trainlings"
+Issues = "https://github.com/Yasas-Sri/trainlings/issues"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/trainlings"]
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.10"]
+
+# --- CPU-only PyTorch for development (much smaller download). Delete both blocks if `uv sync` fails. ---
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform != 'darwin'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+# --- end of CPU-only block ---
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+# The bugs in the exercises are the product. No tool may format or "fix" them.
+extend-exclude = ["src/trainlings/exercises"]
+force-exclude = true
+
+[tool.ruff.format]
+exclude = ["*.md"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF", "PT"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+packages = ["trainlings"]
+mypy_path = "src"
+exclude = ["src/trainlings/exercises/"]
