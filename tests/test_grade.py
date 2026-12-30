@@ -8,7 +8,7 @@ from dataclasses import replace
 import pytest
 
 from trainlings.catalog import load_exercises
-from trainlings.grade import grade, passes
+from trainlings.grade import grade, passes, run_once
 
 CHECK = "def evaluate(exercise, result, seed):\n    return result + seed\n"
 
@@ -18,9 +18,9 @@ def run(tmp_path):
     (tmp_path / "check.py").write_text(CHECK, encoding="utf-8")
     fake = replace(load_exercises()[0], folder=tmp_path, pass_mark=0.9, higher_is_better=True)
 
-    def run(source, **options):
+    def run(source, how=run_once, **options):
         (tmp_path / "mine.py").write_text(source, encoding="utf-8")
-        return grade(fake, tmp_path / "mine.py", **options)
+        return how(fake, tmp_path / "mine.py", **options)
 
     return run
 
@@ -83,6 +83,26 @@ def train(seed, log):
     while any(map(is_alive, pids)) and time.monotonic() < deadline:
         time.sleep(0.05)
     assert not any(map(is_alive, pids))
+
+
+@pytest.mark.parametrize(
+    ("returns", "passed", "last_seed", "score"),
+    [
+        ("0.95", True, 1, 1.95),  # good with both seeds
+        ("0.95 - 2 * seed", False, 1, -0.05),  # lucky with seed 0
+        ("0.5 + 2 * seed", False, 0, 0.5),  # bad with seed 0, so seed 1 never runs
+        ("0.95 / (1 - seed)", False, 1, None),  # crashes with seed 1
+    ],
+)
+def test_a_pass_needs_two_seeds(run, returns, passed, last_seed, score):
+    result = run(f"def train(seed, log): return {returns}", how=grade)
+    assert (result.passed, result.seed) == (passed, last_seed)
+    assert result.score == (None if score is None else pytest.approx(score))
+
+
+def test_seconds_count_both_runs(run):
+    source = "import time\ndef train(seed, log):\n    time.sleep(1.5 * (1 - seed))\n    return 0.95\n"
+    assert run(source, how=grade).seconds > 1.5
 
 
 @pytest.mark.parametrize(

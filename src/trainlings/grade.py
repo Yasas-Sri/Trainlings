@@ -8,18 +8,19 @@ import subprocess
 import sys
 import time
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from threading import Thread, Timer
 
 from trainlings.catalog import Exercise
 
-TIME_LIMIT = 60  # seconds
+TIME_LIMIT = 60  # seconds, for each run
 
 
 @dataclass(frozen=True)
 class Result:
     passed: bool
+    seed: int  # the seed of the last run. 1 means that seed 0 passed
     score: float | None  # None if the file did not get as far as a score
     losses: list[float]
     printed: str
@@ -34,8 +35,17 @@ def passes(exercise: Exercise, score: float) -> bool:
     return score <= exercise.pass_mark
 
 
-def grade(exercise: Exercise, file: Path, seed: int = 0, limit: float = TIME_LIMIT) -> Result:
-    """Train and score the learner's file once."""
+def grade(exercise: Exercise, file: Path) -> Result:
+    """Seed 0 must pass, and then seed 1 too, because one seed can be lucky. Returns the last run."""
+    first = run_once(exercise, file, seed=0)
+    if not first.passed:
+        return first
+    second = run_once(exercise, file, seed=1)
+    return replace(second, seconds=first.seconds + second.seconds)
+
+
+def run_once(exercise: Exercise, file: Path, seed: int = 0, limit: float = TIME_LIMIT) -> Result:
+    """Train and score the learner's file with one seed."""
     start = time.monotonic()
     arguments = [str(file), str(exercise.folder / "check.py"), str(seed), str(limit + 5)]
     worker = subprocess.Popen(
@@ -90,6 +100,7 @@ def grade(exercise: Exercise, file: Path, seed: int = 0, limit: float = TIME_LIM
             error = f"Python stopped suddenly (exit code {code}) before your file was finished."
     return Result(
         passed=score is not None and passes(exercise, score),
+        seed=seed,
         score=score,
         losses=losses,
         printed="".join(printed),
