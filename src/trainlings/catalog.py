@@ -36,6 +36,15 @@ def load_exercises() -> list[Exercise]:
     return [_load(file.parent) for file in sorted(EXERCISES.glob("*/exercise.toml"))]
 
 
+def find_exercises(text: str) -> list[Exercise]:
+    """Search by number ("12"), full name ("12_the_parrot") or any part of the name ("parrot")."""
+    exercises = load_exercises()
+    if text.isdecimal():
+        return [e for e in exercises if int(e.name[:2]) == int(text)]
+    exact = [e for e in exercises if e.name == text]
+    return exact or [e for e in exercises if text and text.lower() in e.name]
+
+
 def _load(folder: Path) -> Exercise:
     meta = tomllib.loads((folder / "exercise.toml").read_text(encoding="utf-8"))
     return Exercise(

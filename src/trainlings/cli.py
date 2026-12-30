@@ -1,0 +1,75 @@
+"""The commands that the learner types."""
+
+import io
+import sys
+from pathlib import Path
+from typing import Annotated, NoReturn
+
+import typer
+from rich.console import Console
+
+from trainlings.catalog import Exercise, find_exercises
+from trainlings.grade import Result, grade
+
+app = typer.Typer(no_args_is_help=True, add_completion=False)
+
+
+@app.callback()
+def main() -> None:
+    """Small training runs that do not learn the right thing. Find out why."""
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(errors="replace")  # an old Windows terminal cannot show every character
+
+
+@app.command()
+def run(
+    name: Annotated[str, typer.Argument(help="Number, name, or a part of the name")],
+    file: Annotated[Path | None, typer.Option(help="Your file, if it is not in this folder")] = None,
+) -> None:
+    """Train your file once and see if the model really works."""
+    exercise = _find(name)
+    file = file or Path(f"{exercise.name}.py")
+    if not file.is_file():
+        _stop(f"There is no file {file}. Go to the folder with your exercises, or use --file PATH.")
+    # No markup and no highlighting: learner text can contain [brackets].
+    console = Console(markup=False, highlight=False)
+    console.print(f"{exercise.name[:2]}  {exercise.title}  ({exercise.topic})", style="bold")
+    console.print(f"{exercise.story}\n")
+    with console.status("Training ..."):
+        result = grade(exercise, file)
+    _show(console, exercise, result)
+    raise typer.Exit(0 if result.passed else 1)
+
+
+def _show(console: Console, exercise: Exercise, result: Result) -> None:
+    if result.printed:
+        console.print("Your file printed:", style="bold")
+        print(result.printed.rstrip("\n") + "\n")
+    if result.losses:
+        console.print(f"training loss   {result.losses[0]:.4g} -> {result.losses[-1]:.4g}")
+    if result.score is not None:
+        console.print(f"real score      {result.score:.4g}   {exercise.metric}")
+    goal = "at least" if exercise.higher_is_better else "at most"
+    console.print(f"to pass         {goal} {exercise.pass_mark}\n")
+    if result.error:
+        console.print(f"✗ {result.error}", style="red")
+    elif not result.passed:
+        console.print("✗ Not yet. The real score does not reach the pass mark.", style="red")
+    if result.passed:
+        console.print("✓ Passed. Your model works with two different seeds.", style="green")
+    elif result.seed == 1:
+        console.print("It passed with seed 0, but not with seed 1. A real fix works with both.")
+
+
+def _find(text: str) -> Exercise:
+    found = find_exercises(text)
+    if not found:
+        _stop(f"No exercise matches '{text}'. Use a number, a name, or a part of a name.")
+    if len(found) > 1:
+        _stop(f"'{text}' matches more than one exercise: {', '.join(e.name for e in found)}")
+    return found[0]
+
+
+def _stop(message: str) -> NoReturn:
+    typer.echo(message, err=True)
+    raise typer.Exit(2)

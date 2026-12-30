@@ -22,9 +22,8 @@ dependencies = [
   "rich>=13",
 ]
 
-# M1 creates cli.py and adds:
-# [project.scripts]
-# trainlings = "trainlings.cli:app"
+[project.scripts]
+trainlings = "trainlings.cli:app"
 
 [project.urls]
 Homepage = "https://github.com/Yasas-Sri/trainlings"
@@ -52,6 +51,8 @@ explicit = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "-m 'not slow'"
+markers = ["slow: really trains real exercises. Run them with: uv run pytest -m slow"]
 
 [tool.ruff]
 line-length = 110
