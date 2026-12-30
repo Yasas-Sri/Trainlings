@@ -8,7 +8,8 @@ from typing import Annotated, NoReturn
 import typer
 from rich.console import Console
 
-from trainlings.catalog import Exercise, find_exercises
+from trainlings.catalog import Exercise, find_exercises, load_exercises
+from trainlings.folder import make_folder
 from trainlings.grade import Result, grade
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
@@ -19,6 +20,21 @@ def main() -> None:
     """Small training runs that do not learn the right thing. Find out why."""
     if isinstance(sys.stdout, io.TextIOWrapper):
         sys.stdout.reconfigure(errors="replace")  # an old Windows terminal cannot show every character
+
+
+@app.command()
+def init(
+    folder: Annotated[Path, typer.Argument(help="Where to put the exercises")] = Path("my-trainlings"),
+) -> None:
+    """Make your folder with all exercises. Files that are already there stay as they are."""
+    try:
+        made = make_folder(folder)
+    except OSError as error:
+        _stop(f"Cannot write to {folder}: {error.strerror}")
+    typer.echo(f"Copied {made} exercises to {folder}")
+    if kept := len(load_exercises()) - made:
+        typer.echo(f"Kept {kept} files that were already there.")
+    typer.echo(f"\nNext:\n  cd {folder}\n  trainlings run 1")
 
 
 @app.command()
