@@ -1,7 +1,13 @@
+import json
+
+import pytest
 from typer.testing import CliRunner
 
+from trainlings import cli
 from trainlings.catalog import load_exercises
 from trainlings.cli import app
+from trainlings.folder import load_done, save_done
+from trainlings.grade import Result
 
 
 def init(*args):
@@ -48,3 +54,62 @@ def test_a_file_is_in_the_way(tmp_path):
     done = init(tmp_path / "taken")
     assert done.exit_code == 2
     assert "Cannot write to" in done.output
+
+
+def test_progress_is_remembered(tmp_path):
+    assert load_done(tmp_path) == set()
+    save_done(tmp_path, {"12_the_parrot", "01_wont_settle"})
+    assert load_done(tmp_path) == {"01_wont_settle", "12_the_parrot"}
+    assert [f.name for f in tmp_path.iterdir()] == [".trainlings.json"]  # no temporary file is left
+
+
+@pytest.mark.parametrize(
+    "damaged",
+    [b"", b'{"done": ["01_wo', b"\xff\xfe\x00", b"[]", b"{}", b'{"done": 5}', b'{"done": [["x"]]}', b"null"],
+)
+def test_a_damaged_progress_file_does_not_crash(tmp_path, capsys, damaged):
+    (tmp_path / ".trainlings.json").write_bytes(damaged)
+    assert load_done(tmp_path) == set()
+    assert "damaged" in capsys.readouterr().err
+    assert (tmp_path / ".trainlings.json.bak").read_bytes() == damaged
+    save_done(tmp_path, {"01_wont_settle"})
+    assert load_done(tmp_path) == {"01_wont_settle"}
+
+
+@pytest.fixture
+def run(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    init(tmp_path)
+
+    def run(*args, passed):
+        result = Result(passed, seed=1, score=0.5, losses=[], printed="", error=None, seconds=1.0)
+        monkeypatch.setattr(cli, "grade", lambda exercise, file: result)
+        return CliRunner().invoke(app, ["run", *args])
+
+    return run
+
+
+def test_a_pass_is_saved_and_a_later_fail_does_not_remove_it(run, tmp_path):
+    run("1", passed=False)
+    assert load_done(tmp_path) == set()
+    run("1", passed=True)
+    run("12", passed=True)
+    run("1", passed=False)
+    saved = json.loads((tmp_path / ".trainlings.json").read_text(encoding="utf-8"))
+    assert saved == {"done": ["01_wont_settle", "12_the_parrot"]}
+
+
+def test_another_file_does_not_count(run, tmp_path):
+    (tmp_path / "try.py").touch()
+    assert run("1", "--file", "try.py", passed=True).exit_code == 0
+    assert load_done(tmp_path) == set()
+
+
+def test_a_pass_is_still_a_pass_if_it_cannot_be_saved(run, tmp_path, monkeypatch):
+    def full_disk(folder, done):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(cli, "save_done", full_disk)
+    done = run("1", passed=True)
+    assert done.exit_code == 0
+    assert "No space left on device" in done.output

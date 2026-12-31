@@ -9,7 +9,7 @@ import typer
 from rich.console import Console
 
 from trainlings.catalog import Exercise, find_exercises, load_exercises
-from trainlings.folder import make_folder
+from trainlings.folder import load_done, make_folder, save_done
 from trainlings.grade import Result, grade
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
@@ -54,6 +54,11 @@ def run(
     with console.status("Training ..."):
         result = grade(exercise, file)
     _show(console, exercise, result)
+    if result.passed and file.name == f"{exercise.name}.py":  # a pass with some other file does not count
+        try:
+            save_done(file.parent, load_done(file.parent) | {exercise.name})
+        except OSError as error:
+            typer.echo(f"Could not save your progress: {error.strerror}", err=True)
     raise typer.Exit(0 if result.passed else 1)
 
 
