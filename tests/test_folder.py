@@ -6,7 +6,7 @@ from typer.testing import CliRunner
 from trainlings import cli
 from trainlings.catalog import load_exercises
 from trainlings.cli import app
-from trainlings.folder import Progress, load_progress, save_progress
+from trainlings.folder import Progress, load_progress, save_progress, starting_text
 from trainlings.grade import Result
 
 
@@ -217,4 +217,49 @@ def test_a_hint_outside_the_folder_writes_nothing(tmp_path, monkeypatch):
     done = hint("1")
     assert done.exit_code == 2
     assert "There is no file 01_wont_settle.py" in done.output
+    assert list(tmp_path.iterdir()) == []
+
+
+def reset(name, answer):
+    return CliRunner().invoke(app, ["reset", name], input=answer)
+
+
+@pytest.fixture
+def parrot(tmp_path, monkeypatch):
+    """The learner's file, with some work in it."""
+    monkeypatch.chdir(tmp_path)
+    init(tmp_path)
+    file = tmp_path / "12_the_parrot.py"
+    file.write_text("my work", encoding="utf-8")
+    return file
+
+
+def test_reset_brings_the_original_back_and_keeps_the_work(parrot, tmp_path):
+    save_progress(tmp_path, Progress(done={"12_the_parrot"}, hints={"12_the_parrot": 2}))
+    assert reset("parrot", "y\n").exit_code == 0
+    assert parrot.read_text(encoding="utf-8") == starting_text(load_exercises()[11])
+    assert (tmp_path / "12_the_parrot.py.bak").read_text(encoding="utf-8") == "my work"
+    assert load_progress(tmp_path) == Progress({"12_the_parrot"}, {"12_the_parrot": 2})
+
+
+@pytest.mark.parametrize("answer", ["n\n", "\n", ""])
+def test_reset_changes_nothing_without_a_yes(parrot, tmp_path, answer):
+    reset("parrot", answer)
+    assert parrot.read_text(encoding="utf-8") == "my work"
+    assert not (tmp_path / "12_the_parrot.py.bak").exists()
+
+
+def test_a_second_reset_does_not_lose_the_backup(parrot, tmp_path):
+    backup = tmp_path / "12_the_parrot.py.bak"
+    reset("parrot", "y\n")
+    assert "already the original" in reset("parrot", "y\n").output
+    assert backup.read_text(encoding="utf-8") == "my work"
+    parrot.write_text("new work", encoding="utf-8")
+    assert "older backup" in reset("parrot", "n\n").output  # it warns before it replaces one
+    assert backup.read_text(encoding="utf-8") == "my work"
+
+
+def test_reset_without_a_file(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    assert reset("parrot", "y\n").exit_code == 2
     assert list(tmp_path.iterdir()) == []

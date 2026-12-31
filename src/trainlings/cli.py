@@ -9,7 +9,7 @@ import typer
 from rich.console import Console
 
 from trainlings.catalog import Exercise, find_exercises, load_exercises
-from trainlings.folder import Progress, load_progress, make_folder, save_progress
+from trainlings.folder import Progress, load_progress, make_folder, save_progress, starting_text
 from trainlings.grade import Result, grade
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
@@ -68,9 +68,7 @@ def run(
 def hint(name: Name = None) -> None:
     """Show the next hint, one at a time."""
     exercise = _find(name)
-    file = Path(f"{exercise.name}.py")
-    if not file.is_file():
-        _stop(f"There is no file {file}. Go to the folder with your exercises.")
+    _own_file(exercise)
     progress = load_progress(Path())
     total = len(exercise.hints)
     number = min(progress.hints.get(exercise.name, 0) + 1, total)
@@ -104,6 +102,28 @@ def list_exercises() -> None:
         console.print("\nThere are no exercises in this folder. To get them, run: trainlings init")
 
 
+@app.command()
+def reset(name: Annotated[str, typer.Argument(help="Number, name, or a part of the name")]) -> None:
+    """Bring back the original file. Your version is kept as a .bak file."""
+    exercise = _find(name)
+    file = _own_file(exercise)
+    original = starting_text(exercise)
+    if file.read_text(encoding="utf-8", errors="replace") == original:
+        typer.echo(f"{file} is already the original. Nothing changed.")
+        return
+    backup = file.with_name(f"{file.name}.bak")
+    warning = f" This replaces the older backup {backup}." if backup.exists() else ""
+    if not typer.confirm(f"Your version of {file} moves to {backup}.{warning} Go on?"):
+        typer.echo("Nothing changed.")
+        return
+    try:
+        file.replace(backup)
+        file.write_text(original, encoding="utf-8")
+    except OSError as error:
+        _stop(f"Cannot write {file}: {error.strerror}")
+    typer.echo(f"{file} is the original again. Your version is in {backup}")
+
+
 def _show(console: Console, exercise: Exercise, result: Result) -> None:
     if result.printed:
         console.print("Your file printed:", style="bold")
@@ -122,6 +142,13 @@ def _show(console: Console, exercise: Exercise, result: Result) -> None:
         console.print("✓ Passed. Your model works with two different seeds.", style="green")
     elif result.seed == 1:
         console.print("It passed with seed 0, but not with seed 1. A real fix works with both.")
+
+
+def _own_file(exercise: Exercise) -> Path:
+    file = Path(f"{exercise.name}.py")
+    if not file.is_file():
+        _stop(f"There is no file {file}. Go to the folder with your exercises.")
+    return file
 
 
 def _save(folder: Path, progress: Progress) -> None:
