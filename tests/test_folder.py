@@ -113,3 +113,43 @@ def test_a_pass_is_still_a_pass_if_it_cannot_be_saved(run, tmp_path, monkeypatch
     done = run("1", passed=True)
     assert done.exit_code == 0
     assert "No space left on device" in done.output
+
+
+def show_list(folder, monkeypatch):
+    monkeypatch.chdir(folder)
+    done = CliRunner().invoke(app, ["list"])
+    assert done.exit_code == 0
+    return [" ".join(line.split()) for line in done.output.splitlines() if line.strip()]
+
+
+def test_list_shows_done_next_and_not_started_by_topic(tmp_path, monkeypatch):
+    init(tmp_path)
+    save_done(tmp_path, {"01_wont_settle", "03_stuck_at_the_start", "a_removed_exercise"})
+    lines = show_list(tmp_path, monkeypatch)
+    assert lines[0] == "trainlings 2/18 done"
+    assert lines[1:5] == [
+        "loop",
+        "01 done The loss that will not settle",
+        "02 next Every house costs the same",
+        "03 done Stuck just below ln(100)",
+    ]
+    assert [line for line in lines if line in {e.topic for e in load_exercises()}] == [
+        "loop",
+        "data",
+        "transformers",
+        "finetuning",
+    ]
+    assert sum(" next " in line for line in lines) == 1
+    assert sum(" not started " in line for line in lines) == 15
+
+
+def test_list_when_everything_is_solved(tmp_path, monkeypatch):
+    init(tmp_path)
+    save_done(tmp_path, {e.name for e in load_exercises()})
+    lines = show_list(tmp_path, monkeypatch)
+    assert lines[0] == "trainlings 18/18 done"
+    assert not any(" next " in line or " not started " in line for line in lines)
+
+
+def test_list_in_a_folder_without_exercises_says_so(tmp_path, monkeypatch):
+    assert "There are no exercises in this folder" in show_list(tmp_path, monkeypatch)[-1]

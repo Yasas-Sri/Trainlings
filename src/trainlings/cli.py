@@ -62,6 +62,29 @@ def run(
     raise typer.Exit(0 if result.passed else 1)
 
 
+@app.command("list")
+def list_exercises() -> None:
+    """Show all exercises and what you have solved."""
+    exercises = load_exercises()
+    solved = load_done(Path())
+    todo = [e.name for e in exercises if e.name not in solved]
+    console = Console(markup=False, highlight=False)
+    console.print(f"trainlings   {len(exercises) - len(todo)}/{len(exercises)} done", style="bold")
+    for topic in dict.fromkeys(e.topic for e in exercises):
+        console.print(f"\n{topic}", style="bold")
+        for e in exercises:
+            if e.topic == topic:
+                if e.name not in todo:
+                    status, style = "done", "green"
+                elif e.name == todo[0]:
+                    status, style = "next", "yellow"
+                else:
+                    status, style = "not started", "dim"
+                console.print(f"  {e.name[:2]}  {status:<11}  {e.title}", style=style)
+    if not any(Path(f"{e.name}.py").exists() for e in exercises):
+        console.print("\nThere are no exercises in this folder. To get them, run: trainlings init")
+
+
 def _show(console: Console, exercise: Exercise, result: Result) -> None:
     if result.printed:
         console.print("Your file printed:", style="bold")
