@@ -9,10 +9,13 @@ import typer
 from rich.console import Console
 
 from trainlings.catalog import Exercise, find_exercises, load_exercises
-from trainlings.folder import load_done, make_folder, save_done
+from trainlings.folder import Progress, load_progress, make_folder, save_progress
 from trainlings.grade import Result, grade
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
+Name = Annotated[
+    str | None, typer.Argument(help="Number, name, or a part of the name. Without it: the next unsolved one")
+]
 
 
 @app.callback()
@@ -39,7 +42,7 @@ def init(
 
 @app.command()
 def run(
-    name: Annotated[str, typer.Argument(help="Number, name, or a part of the name")],
+    name: Name = None,
     file: Annotated[Path | None, typer.Option(help="Your file, if it is not in this folder")] = None,
 ) -> None:
     """Train your file once and see if the model really works."""
@@ -55,18 +58,34 @@ def run(
         result = grade(exercise, file)
     _show(console, exercise, result)
     if result.passed and file.name == f"{exercise.name}.py":  # a pass with some other file does not count
-        try:
-            save_done(file.parent, load_done(file.parent) | {exercise.name})
-        except OSError as error:
-            typer.echo(f"Could not save your progress: {error.strerror}", err=True)
+        progress = load_progress(file.parent)
+        progress.done.add(exercise.name)
+        _save(file.parent, progress)
     raise typer.Exit(0 if result.passed else 1)
+
+
+@app.command()
+def hint(name: Name = None) -> None:
+    """Show the next hint, one at a time."""
+    exercise = _find(name)
+    file = Path(f"{exercise.name}.py")
+    if not file.is_file():
+        _stop(f"There is no file {file}. Go to the folder with your exercises.")
+    progress = load_progress(Path())
+    total = len(exercise.hints)
+    number = min(progress.hints.get(exercise.name, 0) + 1, total)
+    progress.hints[exercise.name] = number
+    console = Console(markup=False, highlight=False)
+    console.print(f"{exercise.name[:2]}  {exercise.title}", style="bold")
+    console.print(f"Hint {number} of {total}: {exercise.hints[number - 1]}")
+    _save(Path(), progress)
 
 
 @app.command("list")
 def list_exercises() -> None:
     """Show all exercises and what you have solved."""
     exercises = load_exercises()
-    solved = load_done(Path())
+    solved = load_progress(Path()).done
     todo = [e.name for e in exercises if e.name not in solved]
     console = Console(markup=False, highlight=False)
     console.print(f"trainlings   {len(exercises) - len(todo)}/{len(exercises)} done", style="bold")
@@ -105,7 +124,20 @@ def _show(console: Console, exercise: Exercise, result: Result) -> None:
         console.print("It passed with seed 0, but not with seed 1. A real fix works with both.")
 
 
-def _find(text: str) -> Exercise:
+def _save(folder: Path, progress: Progress) -> None:
+    try:
+        save_progress(folder, progress)
+    except OSError as error:
+        typer.echo(f"Could not save your progress: {error.strerror}", err=True)
+
+
+def _find(text: str | None) -> Exercise:
+    if text is None:
+        solved = load_progress(Path()).done
+        for exercise in load_exercises():
+            if exercise.name not in solved:
+                return exercise
+        _stop("You have solved all exercises. To open one again, give its name or number.")
     found = find_exercises(text)
     if not found:
         _stop(f"No exercise matches '{text}'. Use a number, a name, or a part of a name.")

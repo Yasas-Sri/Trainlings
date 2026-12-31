@@ -3,6 +3,7 @@
 import json
 import sys
 import textwrap
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from trainlings.catalog import Exercise, load_exercises
@@ -30,25 +31,38 @@ def make_folder(folder: Path) -> int:
     return made
 
 
-def load_done(folder: Path) -> set[str]:
-    """The names of the solved exercises. A damaged file is kept as .bak, and we start again."""
+@dataclass
+class Progress:
+    done: set[str] = field(default_factory=set)  # names of the solved exercises
+    hints: dict[str, int] = field(default_factory=dict)  # how many hints were shown, by name
+
+
+def load_progress(folder: Path) -> Progress:
+    """A damaged file is kept as .bak, and we start again."""
     file = folder / PROGRESS
     if not file.exists():
-        return set()
+        return Progress()
     try:
-        done = json.loads(file.read_text(encoding="utf-8"))["done"]
-        if isinstance(done, list) and all(isinstance(name, str) for name in done):
-            return set(done)
+        saved = json.loads(file.read_text(encoding="utf-8"))
+        done, hints = saved["done"], saved.get("hints", {})
+        if (
+            isinstance(done, list)
+            and all(isinstance(name, str) for name in done)
+            and isinstance(hints, dict)
+            and all(isinstance(count, int) and count >= 0 for count in hints.values())
+        ):
+            return Progress(set(done), hints)
     except (ValueError, KeyError, TypeError):  # not JSON or not text, no "done", not a dict
         pass
     backup = file.with_name(f"{PROGRESS}.bak")
     file.replace(backup)
     print(f"Your progress file was damaged. It is now {backup}, and we start a new one.", file=sys.stderr)
-    return set()
+    return Progress()
 
 
-def save_done(folder: Path, done: set[str]) -> None:
+def save_progress(folder: Path, progress: Progress) -> None:
     # Write a second file, then swap. If the computer stops in the middle, the old file is still good.
     new = folder / f"{PROGRESS}.new"
-    new.write_text(json.dumps({"done": sorted(done)}, indent=2), encoding="utf-8")
+    text = json.dumps({"done": sorted(progress.done), "hints": progress.hints}, indent=2)
+    new.write_text(text, encoding="utf-8")
     new.replace(folder / PROGRESS)
