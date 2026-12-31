@@ -72,10 +72,13 @@ def train(seed, log):
     while True:
         pass
 """
-    result = run(source, limit=5)
+    for limit in (5, 30):
+        result = run(source, limit=limit)
+        if result.losses:
+            break  # on a busy computer, 5 seconds can be too short to even start Python
     assert not result.passed
-    assert "still running after 5 seconds" in result.error
-    assert 5 <= result.seconds < 10
+    assert f"still running after {limit} seconds" in result.error
+    assert limit <= result.seconds < limit + 5
     assert result.losses == [2.0]
     pids = [int(pid) for pid in result.printed.split()]
     assert len(pids) == 2
